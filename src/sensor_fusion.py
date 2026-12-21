@@ -3,6 +3,7 @@ import cv2
 from load_lidar import load_lidar
 from load_calib import load_calibration
 from visualization import visualize_depth, visualize_intensity
+from visualize_labels import find_coordinates_xandy
 
 image_path = "data/kitti/image_2/image_2/000006.png"
 
@@ -13,6 +14,13 @@ if image is None:
 
 
 lidar_path = "data/kitti/velodyne/velodyne/000006.bin"
+
+label_path = "data/kitti/label_2/label_2/000006.txt"
+
+with open(label_path, "r") as f:
+    lines = f.readlines()
+
+car_boxes = find_coordinates_xandy(lines)
 
 points = load_lidar(lidar_path)
 intensity = points[:, 3]
@@ -174,6 +182,24 @@ def filter_image_bounds(u, v, intensity_finite, depth, image_width, image_height
 img_point_count, u, v, intensity_image, depth = filter_image_bounds(
     u, v, intensity_finite, depth, image_width, image_height
 )
+
+bounding_box_masks = []
+for x1, y1, x2, y2 in car_boxes:
+    bounding_box_mask = (x1 <= u) & (x2 >= u) & (y1 <= v) & (y2 >= v)
+
+    bounding_box_masks.append(bounding_box_mask)
+
+object_distances = []
+for mask in bounding_box_masks:
+    camera_depths_in_box = depth[mask]
+
+    if len(camera_depths_in_box) == 0:
+        object_distance = None
+    else:
+        object_distance = np.median(camera_depths_in_box)
+    object_distances.append(object_distance)
+    
+print("Object distances:", object_distances)
 
 print(
     initial_point_count,
