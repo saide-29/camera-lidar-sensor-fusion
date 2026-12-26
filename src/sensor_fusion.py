@@ -4,6 +4,7 @@ from load_lidar import load_lidar
 from load_calib import load_calibration
 from visualization import visualize_depth, visualize_intensity
 from visualize_labels import find_coordinates_xandy
+from depth_clustering import cluster_depths
 
 image_path = "data/kitti/image_2/image_2/000006.png"
 
@@ -184,22 +185,47 @@ img_point_count, u, v, intensity_image, depth = filter_image_bounds(
 )
 
 bounding_box_masks = []
-for x1, y1, x2, y2 in car_boxes:
+for x1, y1, x2, y2, z in car_boxes:
     bounding_box_mask = (x1 <= u) & (x2 >= u) & (y1 <= v) & (y2 >= v)
 
     bounding_box_masks.append(bounding_box_mask)
 
 object_distances = []
+all_labels_cluster_depth = []
+
+car_numbers = 1
+eps = 1.3
+min_samples = 3
 for mask in bounding_box_masks:
     camera_depths_in_box = depth[mask]
+    labels = cluster_depths(camera_depths_in_box, eps, min_samples)
+    all_labels_cluster_depth.append(labels)
+    unique_labels_list = np.unique(labels)
+    for cluster_id in unique_labels_list:
+        if cluster_id == -1:
+            continue
+
+        cluster_depths_mask = labels == cluster_id
+        cluster_values = camera_depths_in_box[cluster_depths_mask]
+
+        print(f"Car {car_numbers} , Cluster {cluster_id}")
+        print(cluster_values)
+    print(labels)
+    car_numbers += 1
 
     if len(camera_depths_in_box) == 0:
         object_distance = None
     else:
         object_distance = np.median(camera_depths_in_box)
     object_distances.append(object_distance)
-    
+
+
 print("Object distances:", object_distances)
+
+for object_distance, (_, _, _, _, z) in zip(object_distances, car_boxes):
+    Error = abs(z - object_distance)
+    print(Error)
+
 
 print(
     initial_point_count,
