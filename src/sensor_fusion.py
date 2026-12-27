@@ -191,26 +191,54 @@ for x1, y1, x2, y2, z in car_boxes:
     bounding_box_masks.append(bounding_box_mask)
 
 object_distances = []
-all_labels_cluster_depth = []
+cluster_image = image.copy()
 
 car_numbers = 1
 eps = 1.3
 min_samples = 3
 for mask in bounding_box_masks:
     camera_depths_in_box = depth[mask]
+    u_in_box = u[mask]
+    v_in_box = v[mask]
     labels = cluster_depths(camera_depths_in_box, eps, min_samples)
-    all_labels_cluster_depth.append(labels)
+
     unique_labels_list = np.unique(labels)
     for cluster_id in unique_labels_list:
         if cluster_id == -1:
             continue
 
-        cluster_depths_mask = labels == cluster_id
-        cluster_values = camera_depths_in_box[cluster_depths_mask]
+        cluster_mask = labels == cluster_id
+        cluster_depth_values = camera_depths_in_box[cluster_mask]
+        cluster_u_values = u_in_box[cluster_mask]
+        cluster_v_values = v_in_box[cluster_mask]
+
+        if cluster_id == 0:
+            color = (255, 0, 0)
+        elif cluster_id == 1:
+            color = (0, 255, 0)
+        elif cluster_id == 2:
+            color = (0, 0, 255)
+        elif cluster_id == 3:
+            color = (255, 255, 0)
+        elif cluster_id == 4:
+            color = (255, 0, 255)
+
+        for point_u, point_v in zip(cluster_u_values, cluster_v_values):
+
+            cv2.circle(cluster_image, (point_u, point_v), 1, color, -1)
+
+        cluster_points_count = len(cluster_depth_values)
+        cluster_min_value = np.min(cluster_depth_values)
+        cluster_max_value = np.max(cluster_depth_values)
+        cluster_median = np.median(cluster_depth_values)
+
+        print("Points_Count:", cluster_points_count)
+        print("Cluster_Min_Value: ", cluster_min_value)
+        print("Cluster_Max_Value: ", cluster_max_value)
+        print("Cluster_Median:", cluster_median)
 
         print(f"Car {car_numbers} , Cluster {cluster_id}")
-        print(cluster_values)
-    print(labels)
+
     car_numbers += 1
 
     if len(camera_depths_in_box) == 0:
@@ -223,8 +251,8 @@ for mask in bounding_box_masks:
 print("Object distances:", object_distances)
 
 for object_distance, (_, _, _, _, z) in zip(object_distances, car_boxes):
-    Error = abs(z - object_distance)
-    print(Error)
+    error = abs(z - object_distance)
+    print(error)
 
 
 print(
@@ -241,8 +269,10 @@ intensity_display = visualize_intensity(image.copy(), u, v, intensity_image)
 
 combined_image = cv2.vconcat([depth_display, intensity_display])
 
+cv2.imshow("DBSCAN Clusters", cluster_image)
 cv2.imshow("Depth vs Intensity", combined_image)
 
 cv2.waitKey(0)
+
 
 cv2.destroyAllWindows()
